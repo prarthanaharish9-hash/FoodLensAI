@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - History &amp; Nutrition Reports</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/dashboard" class="brand">
+        <span class="brand-badge">🥗</span>
+        <span>FoodLens AI</span>
+    </a>
+    <div class="nav-links">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/scan">Scan Food</a>
+        <a href="/compare">Compare Foods</a>
+        <a href="/water">Water Tracker</a>
+        <a href="/history" class="active">History &amp; Reports</a>
+        <a href="/goals">Goals</a>
+        <a href="/logout" class="nav-logout">Logout</a>
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+                <h2 style="margin-bottom:4px;">Food History &amp; Nutrition Reports</h2>
+                <p class="muted" style="margin:0;">Filter your saved meals by Today, This Week, or This Month.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/history?period=today" class="btn {% if period == 'today' %}btn-orange{% else %}btn-pastel{% endif %}">Today</a>
+                <a href="/history?period=week" class="btn {% if period == 'week' %}btn-orange{% else %}btn-pastel{% endif %}">This Week</a>
+                <a href="/history?period=month" class="btn {% if period == 'month' %}btn-orange{% else %}btn-pastel{% endif %}">This Month</a>
+            </div>
+        </div>
+
+        <div class="nutrition-grid-6" style="margin-top:18px;">
+            <div class="nutri-card nutri-cal">
+                <span class="nutri-icon">🔥</span>
+                <div class="nutri-val">{{ summary.calories }}</div>
+                <div class="nutri-lbl">Total Calories</div>
+            </div>
+            <div class="nutri-card nutri-pro">
+                <span class="nutri-icon">💪</span>
+                <div class="nutri-val">{{ summary.protein }} g</div>
+                <div class="nutri-lbl">Protein</div>
+            </div>
+            <div class="nutri-card nutri-carb">
+                <span class="nutri-icon">🌾</span>
+                <div class="nutri-val">{{ summary.carbs }} g</div>
+                <div class="nutri-lbl">Carbs</div>
+            </div>
+            <div class="nutri-card nutri-fat">
+                <span class="nutri-icon">🥑</span>
+                <div class="nutri-val">{{ summary.fat }} g</div>
+                <div class="nutri-lbl">Fat</div>
+            </div>
+            <div class="nutri-card nutri-fib">
+                <span class="nutri-icon">🥦</span>
+                <div class="nutri-val">{{ summary.fiber }} g</div>
+                <div class="nutri-lbl">Fiber</div>
+            </div>
+            <div class="nutri-card nutri-sug">
+                <span class="nutri-icon">🍯</span>
+                <div class="nutri-val">{{ summary.sugar }} g</div>
+                <div class="nutri-lbl">Sugar</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Weekly Calorie Chart</h3>
+            <canvas id="historyWeeklyChart" height="190"></canvas>
+        </div>
+        <div class="card">
+            <h3>Period Nutrient Comparison</h3>
+            <canvas id="historyMacroChart" height="190"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Saved Meal Records ({{ summary.count }})</h3>
+        {% if entries %}
+            <div style="overflow-x:auto;">
+                <table class="table-clean">
+                    <thead>
+                        <tr>
+                            <th>Date &amp; Time</th>
+                            <th>Meal</th>
+                            <th>Food Item</th>
+                            <th>Serving</th>
+                            <th>Calories</th>
+                            <th>P / C / F / Fib / Sug</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in entries %}
+                        <tr>
+                            <td>{{ item.log_date }}<br><span class="muted">{{ item.log_time }}</span></td>
+                            <td><span class="badge badge-yellow">{{ item.meal_type }}</span></td>
+                            <td><strong>{{ item.food_name }}</strong></td>
+                            <td>{{ item.serving_grams }} g</td>
+                            <td><strong>{{ item.calories }} kcal</strong></td>
+                            <td class="muted">{{ item.protein }}g / {{ item.carbs }}g / {{ item.fat }}g / {{ item.fiber }}g / {{ item.sugar }}g</td>
+                            <td>
+                                <form method="POST" action="/delete_meal/{{ item.id }}" style="margin:0;">
+                                    <button type="submit" class="btn-danger-sm">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">No saved meal records found for this period. Go to <a href="/scan" style="color:#2e7d32;font-weight:700;">Scan Food</a> to log a meal.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+    if (typeof Chart !== "undefined") {
+        new Chart(document.getElementById("historyWeeklyChart"), {
+            type: "line",
+            data: {
+                labels: {{ stats.weekly_labels | tojson }},
+                datasets: [{
+                    label: "Calories (kcal)",
+                    data: {{ stats.weekly_calories | tojson }},
+                    borderColor: "#2e7d32",
+                    backgroundColor: "rgba(102, 187, 106, 0.25)",
+                    fill: true,
+                    tension: 0.35
+                }]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+        });
+
+        new Chart(document.getElementById("historyMacroChart"), {
+            type: "bar",
+            data: {
+                labels: ["Protein", "Carbs", "Fat", "Fiber", "Sugar"],
+                datasets: [{
+                    label: "Grams (g)",
+                    data: [
+                        {{ summary.protein }},
+                        {{ summary.carbs }},
+                        {{ summary.fat }},
+                        {{ summary.fiber }},
+                        {{ summary.sugar }}
+                    ],
+                    backgroundColor: ["#43a047", "#fdd835", "#fb8c00", "#26a69a", "#ec407a"],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>

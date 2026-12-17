@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - Sign Up</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-body">
+
+<div class="auth-shell">
+    <div class="auth-visual">
+        <!-- Inline SVG Meal Bowl Illustration -->
+        <svg width="110" height="110" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="60" cy="60" r="54" fill="#FFFDE7" fill-opacity="0.18"/>
+            <path d="M24 62 H96 C94 86, 78 96, 60 96 C42 96, 26 86, 24 62 Z" fill="#FFFFFF"/>
+            <rect x="22" y="56" width="76" height="8" rx="4" fill="#FFE082"/>
+            <circle cx="44" cy="48" r="10" fill="#A5D6A7"/>
+            <circle cx="62" cy="44" r="11" fill="#FFB74D"/>
+            <circle cx="77" cy="49" r="9" fill="#FFF59D"/>
+            <path d="M58 22 C65 14, 78 16, 72 28 C64 29, 60 26, 58 22 Z" fill="#C8E6C9"/>
+        </svg>
+
+        <h1 style="margin: 14px 0 8px; font-size: 28px;">Join FoodLens AI</h1>
+        <p style="margin: 0; font-size: 14.5px; opacity: 0.94;">
+            Snap your meal, estimate calories &amp; macros, and build healthier habits.
+        </p>
+
+        <div class="auth-features">
+            <span class="auth-chip">32+ Foods</span>
+            <span class="auth-chip">Multi-Food Scan</span>
+            <span class="auth-chip">Meal History</span>
+        </div>
+    </div>
+
+    <div class="auth-form-pane">
+        <h2 style="margin-bottom: 4px;">Create Your Account</h2>
+        <p class="muted" style="margin-top: 0; margin-bottom: 18px;">Start tracking your daily nutrition in seconds.</p>
+
+        {% if error %}
+            <div class="alert alert-error">{{ error }}</div>
+        {% endif %}
+
+        <form action="/signup" method="POST">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="Enter your name" required>
+
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" placeholder="you@example.com" required>
+
+            <label for="password">Create Password</label>
+            <input type="password" id="password" name="password" placeholder="Choose a strong password" required>
+
+            <button type="submit" class="btn btn-full btn-orange">Create Free Account</button>
+        </form>
+
+        <p class="muted" style="text-align: center; margin-top: 18px;">
+            Already have an account?
+            <a href="/" style="color: #2e7d32; font-weight: 700;">Login here</a>
+        </p>
+    </div>
+</div>
+
+</body>
+</html>

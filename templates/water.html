@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - Water Intake Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .water-hero {
+            background: linear-gradient(125deg, #00796b 0%, #0097a7 50%, #26c6da 110%);
+            color: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 26px;
+            box-shadow: 0 12px 28px rgba(0, 131, 143, 0.22);
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .water-hero h1,
+        .water-hero p {
+            color: #ffffff;
+            margin-top: 0;
+        }
+
+        .water-ring-wrap {
+            position: relative;
+            width: 146px;
+            height: 146px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 50%;
+            padding: 8px;
+        }
+
+        .water-ring-text {
+            position: absolute;
+            text-align: center;
+            color: #ffffff;
+        }
+
+        .water-ring-pct {
+            font-size: 24px;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .water-ring-sub {
+            font-size: 11.5px;
+            opacity: 0.92;
+        }
+
+        .water-stat-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+            margin: 16px 0;
+        }
+
+        @media (max-width: 760px) {
+            .water-stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .water-card-aqua {
+            background: linear-gradient(135deg, #e0f7fa, #b2ebf2);
+            color: #006064;
+        }
+
+        .water-card-mint {
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+            color: #1b5e20;
+        }
+
+        .water-card-lemon {
+            background: linear-gradient(135deg, #fffde7, #fff59d);
+            color: #827717;
+        }
+
+        .water-card-peach {
+            background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+            color: #bf360c;
+        }
+
+        .quick-water-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 500px) {
+            .quick-water-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .btn-aqua {
+            background: linear-gradient(135deg, #00838f 0%, #26c6da 100%);
+            box-shadow: 0 4px 12px rgba(0, 131, 143, 0.25);
+        }
+
+        .progress-fill.aqua {
+            background: linear-gradient(90deg, #00acc1 0%, #26a69a 60%, #66bb6a 100%);
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/dashboard" class="brand">
+        <span class="brand-badge">🥗</span>
+        <span>FoodLens AI</span>
+    </a>
+    <div class="nav-links">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/scan">Scan Food</a>
+        <a href="/compare">Compare Foods</a>
+        <a href="/water" class="active">Water Tracker</a>
+        <a href="/history">History &amp; Reports</a>
+        <a href="/goals">Goals</a>
+        <a href="/logout" class="nav-logout">Logout</a>
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+        <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <!-- Hero Banner with Circular SVG Progress Indicator -->
+    <div class="water-hero">
+        <div style="max-width: 640px;">
+            <span class="badge" style="background: rgba(255,255,255,0.22); color: #fff; margin-bottom: 8px;">
+                Daily Hydration Tracker
+            </span>
+            <h1 style="margin: 4px 0 8px; font-size: 27px;">
+                💧 Water Intake Tracker{% if user_name %} — {{ user_name }}{% endif %}
+            </h1>
+            <p style="margin: 0; opacity: 0.95; font-size: 14.5px;">
+                Track your daily hydration in ml. Progress resets automatically each new day while keeping all past history intact.
+            </p>
+        </div>
+
+        <div class="water-ring-wrap" aria-label="Daily water progress circle">
+            <svg width="130" height="130" viewBox="0 0 130 130" style="transform: rotate(-90deg);">
+                <circle cx="65" cy="65" r="54" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="11"/>
+                <circle id="waterRingArc" cx="65" cy="65" r="54" fill="none" stroke="#FFFDE7" stroke-width="11"
+                        stroke-linecap="round"
+                        stroke-dasharray="339.29"
+                        stroke-dashoffset="339.29"
+                        data-pct="{{ water.progress_pct }}"
+                        style="transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);"/>
+            </svg>
+            <div class="water-ring-text">
+                <div class="water-ring-pct">{{ water.progress_pct }}%</div>
+                <div class="water-ring-sub">{{ water.today_total_ml }} ml</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Water Progress Summary Card -->
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin-bottom:0;">Today's Water Progress</h3>
+            {% if water.goal_reached %}
+                <span class="badge badge-green">🎉 Daily Goal Reached!</span>
+            {% else %}
+                <span class="badge badge-yellow">💧 {{ water.remaining_ml }} ml left today</span>
+            {% endif %}
+        </div>
+
+        <div class="water-stat-grid">
+            <div class="nutri-card water-card-aqua">
+                <span class="nutri-icon">💧</span>
+                <div class="nutri-val">{{ water.today_total_ml }} ml</div>
+                <div class="nutri-lbl">Consumed Today</div>
+            </div>
+            <div class="nutri-card water-card-mint">
+                <span class="nutri-icon">🎯</span>
+                <div class="nutri-val">{{ water.daily_goal_ml }} ml</div>
+                <div class="nutri-lbl">Daily Water Goal</div>
+            </div>
+            <div class="nutri-card water-card-lemon">
+                <span class="nutri-icon">⏳</span>
+                <div class="nutri-val">{{ water.remaining_ml }} ml</div>
+                <div class="nutri-lbl">Remaining</div>
+            </div>
+            <div class="nutri-card water-card-peach">
+                <span class="nutri-icon">📈</span>
+                <div class="nutri-val">{{ water.progress_pct }}%</div>
+                <div class="nutri-lbl">Goal Progress</div>
+            </div>
+        </div>
+
+        <div class="progress-wrap">
+            <div class="progress-header">
+                <span>Hydration Progress</span>
+                <span>{{ water.today_total_ml }} / {{ water.daily_goal_ml }} ml ({{ water.progress_pct }}%)</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill aqua" data-width="{{ water.progress_pct }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Add + Custom Entry + Goal Settings -->
+    <div class="grid-2">
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #e0f7fa 140%);">
+            <h3>🥤 Log Water Intake</h3>
+            <p class="muted">Tap a quick preset or enter a custom water amount in milliliters (10–5000 ml).</p>
+
+            <div class="quick-water-row">
+                <form method="POST" action="/water" style="margin:0;">
+                    <input type="hidden" name="action" value="add_water">
+                    <input type="hidden" name="amount_ml" value="100">
+                    <button type="submit" class="btn btn-aqua btn-full">+100 ml</button>
+                </form>
+                <form method="POST" action="/water" style="margin:0;">
+                    <input type="hidden" name="action" value="add_water">
+                    <input type="hidden" name="amount_ml" value="250">
+                    <button type="submit" class="btn btn-aqua btn-full">+250 ml</button>
+                </form>
+                <form method="POST" action="/water" style="margin:0;">
+                    <input type="hidden" name="action" value="add_water">
+                    <input type="hidden" name="amount_ml" value="500">
+                    <button type="submit" class="btn btn-aqua btn-full">+500 ml</button>
+                </form>
+            </div>
+
+            <hr style="margin: 18px 0; border: 0; border-top: 1px solid #d4ecee;">
+
+            <form method="POST" action="/water">
+                <input type="hidden" name="action" value="add_water">
+                <label for="amount_ml">Custom Water Amount (ml)</label>
+                <input type="number" id="amount_ml" name="amount_ml" min="10" max="5000" step="1" placeholder="e.g. 350" required>
+                <button type="submit" class="btn btn-full">Add Water</button>
+            </form>
+        </div>
+
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #fffde7 100%);">
+            <h3>🎯 Daily Water Goal</h3>
+            <p class="muted">Set your personal hydration target in ml (500–10000 ml). Default is 2500 ml.</p>
+
+            <form method="POST" action="/water">
+                <input type="hidden" name="action" value="update_goal">
+                <label for="daily_goal_ml">Daily Water Goal (ml)</label>
+                <input type="number" id="daily_goal_ml" name="daily_goal_ml" min="500" max="10000" step="50" value="{{ water.daily_goal_ml }}" required>
+                <button type="submit" class="btn btn-orange btn-full">Save Water Goal</button>
+            </form>
+
+            <div class="disclaimer" style="margin-top: 16px;">
+                <strong>Daily Auto-Reset:</strong> Today's water progress is calculated strictly from today's date, so it starts fresh every morning while preserving all previous days in your history.
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Chart & Today's Entries -->
+    <div class="grid-2">
+        <div class="card">
+            <h3>📊 Weekly Water Intake Chart (ml)</h3>
+            <p class="muted">Total water consumed over the last 7 days.</p>
+            <div id="waterChartWrap">
+                <canvas id="weeklyWaterChart" height="200"></canvas>
+            </div>
+            <div id="waterChartFallback" style="display:none; margin-top:12px;">
+                {% set max_w = (water.weekly_ml | max) or water.daily_goal_ml or 1 %}
+                {% for idx in range(water.weekly_labels | length) %}
+                    <div class="progress-wrap" style="margin:6px 0;">
+                        <div class="progress-header">
+                            <span>{{ water.weekly_labels[idx] }}</span>
+                            <span>{{ water.weekly_ml[idx] }} ml</span>
+                        </div>
+                        <div class="progress-track" style="height:10px;">
+                            <div class="progress-fill aqua" data-width="{{ ((water.weekly_ml[idx] / max_w) * 100) | round(1) }}%"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🕒 Today's Water Entries ({{ water.today_entries | length }})</h3>
+            {% if water.today_entries %}
+                <div style="overflow-x:auto;">
+                    <table class="table-clean">
+                        <thead>
+                            <tr>
+                                <th>Amount</th>
+                                <th>Time</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in water.today_entries %}
+                            <tr>
+                                <td><strong>{{ entry.amount_ml }} ml</strong></td>
+                                <td class="muted">{{ entry.log_time }}</td>
+                                <td>
+                                    <form method="POST" action="/delete_water/{{ entry.id }}" style="margin:0;">
+                                        <button type="submit" class="btn-danger-sm">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="muted">No water logged yet today. Use the quick buttons (+100 ml, +250 ml, +500 ml) to start tracking!</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Historical Daily Water Table -->
+    <div class="card">
+        <h3>📅 Daily Water Intake History</h3>
+        <p class="muted">Your daily hydration totals preserved across dates.</p>
+        {% if water.daily_history %}
+            <div style="overflow-x:auto;">
+                <table class="table-clean">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Total Water Consumed</th>
+                            <th>Daily Goal</th>
+                            <th>Entries</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for day in water.daily_history %}
+                        <tr>
+                            <td><strong>{{ day.log_date }}</strong></td>
+                            <td><strong>{{ day.total_ml }} ml</strong></td>
+                            <td class="muted">{{ water.daily_goal_ml }} ml</td>
+                            <td>{{ day.entries_count }}</td>
+                            <td>
+                                {% if day.total_ml >= water.daily_goal_ml %}
+                                    <span class="badge badge-green">Goal Reached</span>
+                                {% else %}
+                                    <span class="badge badge-yellow">In Progress</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">Your daily hydration history will appear here after your first water entry.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+    window.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll(".progress-fill[data-width]").forEach(function (bar) {
+            setTimeout(function () {
+                bar.style.width = bar.getAttribute("data-width");
+            }, 80);
+        });
+
+        const ring = document.getElementById("waterRingArc");
+        if (ring) {
+            const pct = parseFloat(ring.getAttribute("data-pct") || "0");
+            const circumference = 339.29;
+            const offset = circumference * (1 - Math.min(Math.max(pct, 0), 100) / 100);
+            setTimeout(function () {
+                ring.style.strokeDashoffset = offset.toFixed(2);
+            }, 80);
+        }
+    });
+
+    if (typeof Chart !== "undefined") {
+        new Chart(document.getElementById("weeklyWaterChart"), {
+            type: "bar",
+            data: {
+                labels: {{ water.weekly_labels | tojson }},
+                datasets: [{
+                    label: "Water Intake (ml)",
+                    data: {{ water.weekly_ml | tojson }},
+                    backgroundColor: [
+                        "#26c6da", "#4dd0e1", "#26a69a", "#4db6ac", "#66bb6a", "#80cbc4", "#00acc1"
+                    ],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    } else {
+        document.getElementById("waterChartWrap").style.display = "none";
+        document.getElementById("waterChartFallback").style.display = "block";
+    }
+</script>
+
+</body>
+</html>

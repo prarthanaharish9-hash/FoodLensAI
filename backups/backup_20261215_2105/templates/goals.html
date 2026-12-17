@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - Nutrition Goals</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/dashboard" class="brand">
+        <span class="brand-badge">🥗</span>
+        <span>FoodLens AI</span>
+    </a>
+    <div class="nav-links">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/scan">Scan Food</a>
+        <a href="/compare">Compare Foods</a>
+        <a href="/history">History &amp; Reports</a>
+        <a href="/goals" class="active">Goals</a>
+        <a href="/logout" class="nav-logout">Logout</a>
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if success %}
+        <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>🎯 Personal Nutrition Goals</h2>
+            <p class="muted">Set your daily calorie and macronutrient targets to track your progress on the dashboard.</p>
+
+            <form method="POST" action="/goals">
+                <label for="daily_calories">Daily Calorie Target (kcal)</label>
+                <input type="number" id="daily_calories" name="daily_calories" min="800" max="6000" value="{{ goals.daily_calories }}" required>
+
+                <label for="protein_goal">Daily Protein Goal (g)</label>
+                <input type="number" id="protein_goal" name="protein_goal" min="10" max="400" step="1" value="{{ goals.protein_goal }}" required>
+
+                <label for="carbs_goal">Daily Carbohydrates Goal (g)</label>
+                <input type="number" id="carbs_goal" name="carbs_goal" min="20" max="800" step="1" value="{{ goals.carbs_goal }}" required>
+
+                <label for="fat_goal">Daily Fat Goal (g)</label>
+                <input type="number" id="fat_goal" name="fat_goal" min="10" max="300" step="1" value="{{ goals.fat_goal }}" required>
+
+                <label for="weight_goal">Weight Goal (Optional, e.g., Maintain 62 kg)</label>
+                <input type="text" id="weight_goal" name="weight_goal" value="{{ goals.weight_goal }}" placeholder="e.g. Maintain weight / Lose 2 kg">
+
+                <button type="submit" class="btn btn-full">Save Nutrition Goals</button>
+            </form>
+        </div>
+
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #fffde7 100%);">
+            <h3>Today's Goal Progress</h3>
+            <p class="muted">Live progress based on meals logged today.</p>
+
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Calories</span>
+                    <span>{{ stats.totals.calories }} / {{ goals.daily_calories }} kcal ({{ stats.cal_pct }}%)</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill {% if stats.over_goal %}over{% endif %}" data-width="{{ stats.cal_pct }}%"></div>
+                </div>
+            </div>
+
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Protein</span>
+                    <span>{{ stats.totals.protein }} / {{ goals.protein_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill protein" data-width="{{ stats.pro_pct }}%"></div>
+                </div>
+            </div>
+
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Carbohydrates</span>
+                    <span>{{ stats.totals.carbs }} / {{ goals.carbs_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill carbs" data-width="{{ stats.carb_pct }}%"></div>
+                </div>
+            </div>
+
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Fat</span>
+                    <span>{{ stats.totals.fat }} / {{ goals.fat_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill fat" data-width="{{ stats.fat_pct }}%"></div>
+                </div>
+            </div>
+
+            {% if goals.weight_goal %}
+                <div class="alert alert-success" style="margin-top:16px;">
+                    <strong>Your Weight Note:</strong> {{ goals.weight_goal }}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+<script>
+    window.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll(".progress-fill[data-width]").forEach(function (bar) {
+            setTimeout(function () {
+                bar.style.width = bar.getAttribute("data-width");
+            }, 80);
+        });
+    });
+</script>
+
+</body>
+</html>

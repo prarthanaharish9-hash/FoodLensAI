@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/dashboard" class="brand">
+        <span class="brand-badge">🥗</span>
+        <span>FoodLens AI</span>
+    </a>
+    <div class="nav-links">
+        <a href="/dashboard" class="active">Dashboard</a>
+        <a href="/scan">Scan Food</a>
+        <a href="/compare">Compare Foods</a>
+        {% if is_logged_in %}
+            <a href="/water">Water Tracker</a>
+            <a href="/history">History &amp; Reports</a>
+            <a href="/goals">Goals</a>
+            <a href="/logout" class="nav-logout">Logout</a>
+        {% else %}
+            <a href="/">Login</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    {% if success_msg %}
+        <div class="alert alert-success">{{ success_msg }}</div>
+    {% endif %}
+
+    {% if not is_logged_in %}
+        <div class="alert alert-warning">
+            You are viewing the preview dashboard. <a href="/" style="color:#1b5e20;font-weight:700;">Login</a> or <a href="/signup" style="color:#1b5e20;font-weight:700;">Sign Up</a> to save meals, track daily calories, and customize goals.
+        </div>
+    {% endif %}
+
+    <!-- Hero Banner -->
+    <div class="hero-card">
+        <div style="max-width: 620px;">
+            <span class="badge" style="background: rgba(255,255,255,0.22); color: #fff; margin-bottom: 10px;">
+                AI-Based Indian Food Nutrition System
+            </span>
+            <h1 style="margin: 6px 0 8px; font-size: 28px;">
+                Welcome{% if user_name %}, {{ user_name }}{% endif %}!
+            </h1>
+            <p style="margin: 0 0 18px; opacity: 0.94; font-size: 15px;">
+                Snap a meal photo to recognize Indian and everyday foods, inspect macros, fiber, and sugar, and track your daily calorie goal.
+            </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                <a href="/scan" class="btn btn-orange">📷 Scan Your Food</a>
+                <a href="/scan?mode=freshness" class="btn btn-pastel">🌿 Freshness Check</a>
+                <a href="/compare" class="btn btn-pastel">⚖️ Compare Foods</a>
+                {% if is_logged_in %}
+                    <a href="/water" class="btn btn-pastel">💧 Water Tracker</a>
+                    <a href="/history" class="btn btn-pastel">📊 View Reports &amp; History</a>
+                    <a href="/goals" class="btn btn-pastel">🎯 Edit Daily Goals</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Inline SVG Food Plate Illustration -->
+        <svg width="130" height="130" viewBox="0 0 140 140" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="70" cy="70" r="64" fill="#FFFFFF" fill-opacity="0.16"/>
+            <circle cx="70" cy="72" r="48" fill="#FFFFFF"/>
+            <circle cx="70" cy="72" r="39" fill="#FFFDE7" stroke="#FFB300" stroke-width="3"/>
+            <ellipse cx="56" cy="68" rx="16" ry="11" fill="#FFCC80"/>
+            <circle cx="84" cy="63" r="11" fill="#81C784"/>
+            <circle cx="76" cy="84" r="10" fill="#FF8A65"/>
+            <circle cx="52" cy="85" r="7" fill="#FFF176"/>
+        </svg>
+    </div>
+
+    <!-- Today's 6 Colorful Nutrition Cards -->
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h3 style="margin-bottom:0;">Today's Nutrition Summary</h3>
+            <span class="badge badge-green">Target: {{ stats.goals.daily_calories }} kcal / day</span>
+        </div>
+
+        <div class="nutrition-grid-6">
+            <div class="nutri-card nutri-cal">
+                <span class="nutri-icon">🔥</span>
+                <div class="nutri-val">{{ stats.totals.calories }}</div>
+                <div class="nutri-lbl">Calories (kcal)</div>
+            </div>
+            <div class="nutri-card nutri-pro">
+                <span class="nutri-icon">💪</span>
+                <div class="nutri-val">{{ stats.totals.protein }} g</div>
+                <div class="nutri-lbl">Protein</div>
+            </div>
+            <div class="nutri-card nutri-carb">
+                <span class="nutri-icon">🌾</span>
+                <div class="nutri-val">{{ stats.totals.carbs }} g</div>
+                <div class="nutri-lbl">Carbohydrates</div>
+            </div>
+            <div class="nutri-card nutri-fat">
+                <span class="nutri-icon">🥑</span>
+                <div class="nutri-val">{{ stats.totals.fat }} g</div>
+                <div class="nutri-lbl">Fat</div>
+            </div>
+            <div class="nutri-card nutri-fib">
+                <span class="nutri-icon">🥦</span>
+                <div class="nutri-val">{{ stats.totals.fiber }} g</div>
+                <div class="nutri-lbl">Fiber</div>
+            </div>
+            <div class="nutri-card nutri-sug">
+                <span class="nutri-icon">🍯</span>
+                <div class="nutri-val">{{ stats.totals.sugar }} g</div>
+                <div class="nutri-lbl">Sugar</div>
+            </div>
+        </div>
+
+        <!-- Animated Progress Bars -->
+        <div class="progress-wrap">
+            <div class="progress-header">
+                <span>Daily Calorie Progress</span>
+                <span>
+                    {{ stats.totals.calories }} / {{ stats.goals.daily_calories }} kcal
+                    ({{ stats.cal_pct }}%)
+                    {% if stats.remaining_cal >= 0 %}
+                        — <strong>{{ stats.remaining_cal }} kcal left</strong>
+                    {% else %}
+                        — <strong style="color:#c62828;">{{ stats.remaining_cal | abs }} kcal over goal</strong>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill {% if stats.over_goal %}over{% endif %}" data-width="{{ stats.cal_pct }}%"></div>
+            </div>
+        </div>
+
+        <div class="grid-3">
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Protein</span>
+                    <span>{{ stats.totals.protein }} / {{ stats.goals.protein_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill protein" data-width="{{ stats.pro_pct }}%"></div>
+                </div>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Carbohydrates</span>
+                    <span>{{ stats.totals.carbs }} / {{ stats.goals.carbs_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill carbs" data-width="{{ stats.carb_pct }}%"></div>
+                </div>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-header">
+                    <span>Fat</span>
+                    <span>{{ stats.totals.fat }} / {{ stats.goals.fat_goal }} g</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill fat" data-width="{{ stats.fat_pct }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Meal Slot Breakdown -->
+    <div class="grid-4" style="margin-bottom: 22px;">
+        <div class="nutri-card nutri-carb">
+            <span class="nutri-icon">🌅</span>
+            <div class="nutri-val">{{ stats.meal_breakdown["Breakfast"] }} kcal</div>
+            <div class="nutri-lbl">Breakfast</div>
+        </div>
+        <div class="nutri-card nutri-pro">
+            <span class="nutri-icon">☀️</span>
+            <div class="nutri-val">{{ stats.meal_breakdown["Lunch"] }} kcal</div>
+            <div class="nutri-lbl">Lunch</div>
+        </div>
+        <div class="nutri-card nutri-cal">
+            <span class="nutri-icon">🌙</span>
+            <div class="nutri-val">{{ stats.meal_breakdown["Dinner"] }} kcal</div>
+            <div class="nutri-lbl">Dinner</div>
+        </div>
+        <div class="nutri-card nutri-fib">
+            <span class="nutri-icon">🍎</span>
+            <div class="nutri-val">{{ stats.meal_breakdown["Snacks"] }} kcal</div>
+            <div class="nutri-lbl">Snacks</div>
+        </div>
+    </div>
+
+    <!-- Water Intake Tracker Navigation Card -->
+    <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #e0f7fa 140%); border: 1px solid #b2ebf2;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+                <h3 style="margin-bottom: 4px; color: #006064;">💧 Water Intake Tracker</h3>
+                <p class="muted" style="margin: 0;">
+                    Today: <strong>{{ water_stats.today_total_ml }} ml</strong> / {{ water_stats.daily_goal_ml }} ml
+                    ({{ water_stats.progress_pct }}%)
+                </p>
+            </div>
+            <a href="/water" class="btn" style="background: linear-gradient(135deg, #00838f 0%, #26c6da 100%);">
+                💧 Open Water Tracker
+            </a>
+        </div>
+        <div class="progress-wrap" style="margin-top: 12px; margin-bottom: 0;">
+            <div class="progress-track">
+                <div class="progress-fill" style="background: linear-gradient(90deg, #00acc1 0%, #26a69a 60%, #66bb6a 100%);" data-width="{{ water_stats.progress_pct }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Colorful Charts -->
+    <div class="grid-2">
+        <div class="card">
+            <h3>7-Day Calorie Trend</h3>
+            <p class="muted">Your daily logged calories over the past 7 days.</p>
+            <div id="weeklyChartWrap">
+                <canvas id="weeklyCalorieChart" height="200"></canvas>
+            </div>
+            <div id="weeklyFallback" style="display:none; margin-top:12px;">
+                {% set max_wk = (stats.weekly_calories | max) or 1 %}
+                {% for idx in range(stats.weekly_labels | length) %}
+                    <div class="progress-wrap" style="margin:6px 0;">
+                        <div class="progress-header">
+                            <span>{{ stats.weekly_labels[idx] }}</span>
+                            <span>{{ stats.weekly_calories[idx] }} kcal</span>
+                        </div>
+                        <div class="progress-track" style="height:10px;">
+                            <div class="progress-fill" data-width="{{ ((stats.weekly_calories[idx] / max_wk) * 100) | round(1) }}%"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Today's Nutrient Split</h3>
+            <p class="muted">Protein, Carbohydrates, Fat, Fiber, and Sugar (in grams).</p>
+            <div id="macroChartWrap">
+                <canvas id="macroSplitChart" height="200"></canvas>
+            </div>
+            <div id="macroFallback" style="display:none; margin-top:12px;">
+                <p class="muted">Protein: {{ stats.totals.protein }}g | Carbs: {{ stats.totals.carbs }}g | Fat: {{ stats.totals.fat }}g | Fiber: {{ stats.totals.fiber }}g | Sugar: {{ stats.totals.sugar }}g</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Meals + Healthy Goal Advice -->
+    <div class="grid-2">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin-bottom:0;">Today's Logged Meals</h3>
+                {% if is_logged_in %}
+                    <a href="/history" style="color:#2e7d32; font-weight:700; font-size:13px;">Full History →</a>
+                {% endif %}
+            </div>
+            {% if stats.recent_meals %}
+                <table class="table-clean" style="margin-top:12px;">
+                    <thead>
+                        <tr>
+                            <th>Meal</th>
+                            <th>Food</th>
+                            <th>Calories</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for meal in stats.recent_meals %}
+                            <tr>
+                                <td><span class="badge badge-yellow">{{ meal.meal_type }}</span></td>
+                                <td>
+                                    <strong>{{ meal.food_name }}</strong><br>
+                                    <span class="muted">{{ meal.serving_grams }}g • {{ meal.log_time }}</span>
+                                </td>
+                                <td><strong>{{ meal.calories }} kcal</strong></td>
+                                <td>
+                                    <form method="POST" action="/delete_meal/{{ meal.id }}" style="margin:0;">
+                                        <button type="submit" class="btn-danger-sm">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="muted" style="margin-top:12px;">
+                    No meals logged today yet. Scan a dish like Dosa, Idli, Ragi Mudde, or Rice to log your first meal!
+                </p>
+                <a href="/scan" class="btn" style="margin-top:8px;">Scan &amp; Log First Meal</a>
+            {% endif %}
+        </div>
+
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #fffde7 100%);">
+            <h3>Smart Meal Suggestions</h3>
+            <p class="muted">Simple balanced ideas based on your current calorie goal (general wellness info, not medical advice):</p>
+            <ul style="padding-left:18px; font-size:14px; line-height:1.7;">
+                {% if stats.remaining_cal > 600 %}
+                    <li>You have <strong>{{ stats.remaining_cal }} kcal</strong> remaining today—pair complex carbs (Chapati, Ragi Mudde, or Brown Rice) with Dal, Sambar, or Paneer/Chicken Curry.</li>
+                {% elif stats.remaining_cal >= 0 %}
+                    <li>You have <strong>{{ stats.remaining_cal }} kcal</strong> remaining—consider lighter options like Idli + Sambar, Fresh Salad, Banana, or Boiled Eggs.</li>
+                {% else %}
+                    <li>You've crossed today's calorie target—choose hydrating, fiber-rich foods like Fresh Vegetable Salad or light Sambar for your next snack.</li>
+                {% endif %}
+                <li>Aim for a mix of protein (Dal, Paneer, Egg, Chicken) and fiber (Vegetables, Ragi, Whole Wheat) in every meal.</li>
+            </ul>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Animate progress bars smoothly
+    window.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll(".progress-fill[data-width]").forEach(function (bar) {
+            const target = bar.getAttribute("data-width");
+            setTimeout(function () {
+                bar.style.width = target;
+            }, 80);
+        });
+    });
+
+    if (typeof Chart !== "undefined") {
+        const weeklyCtx = document.getElementById("weeklyCalorieChart");
+        new Chart(weeklyCtx, {
+            type: "bar",
+            data: {
+                labels: {{ stats.weekly_labels | tojson }},
+                datasets: [{
+                    label: "Calories (kcal)",
+                    data: {{ stats.weekly_calories | tojson }},
+                    backgroundColor: [
+                        "#66bb6a", "#81c784", "#ffd54f", "#ffb74d", "#4db6ac", "#aed581", "#fb8c00"
+                    ],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        const macroCtx = document.getElementById("macroSplitChart");
+        const macroData = [
+            {{ stats.totals.protein }},
+            {{ stats.totals.carbs }},
+            {{ stats.totals.fat }},
+            {{ stats.totals.fiber }},
+            {{ stats.totals.sugar }}
+        ];
+        const hasMacroData = macroData.some(function (v) { return v > 0; });
+
+        new Chart(macroCtx, {
+            type: "doughnut",
+            data: {
+                labels: ["Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g)", "Sugar (g)"],
+                datasets: [{
+                    data: hasMacroData ? macroData : [1, 1, 1, 1, 1],
+                    backgroundColor: hasMacroData
+                        ? ["#43a047", "#fdd835", "#fb8c00", "#26a69a", "#ec407a"]
+                        : ["#e8f5e9", "#fff9c4", "#ffe0b2", "#e0f2f1", "#fce4ec"],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: "bottom" }
+                }
+            }
+        });
+    } else {
+        document.getElementById("weeklyChartWrap").style.display = "none";
+        document.getElementById("weeklyFallback").style.display = "block";
+        document.getElementById("macroChartWrap").style.display = "none";
+        document.getElementById("macroFallback").style.display = "block";
+    }
+</script>
+
+</body>
+</html>

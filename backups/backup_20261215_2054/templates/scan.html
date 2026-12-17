@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - Scan &amp; Nutrition Estimation</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .preview-img {
+            width: 100%;
+            max-height: 290px;
+            object-fit: contain;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #f8fbf9, #fffde7);
+            border: 1.5px solid #d9eadf;
+            padding: 6px;
+        }
+
+        .pred-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .pred-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            border: 1.5px solid #dcece1;
+            border-radius: 12px;
+            background: #f9fcfa;
+            gap: 8px;
+        }
+
+        .pred-item.active {
+            border-color: #2e7d32;
+            background: linear-gradient(135deg, #e8f5e9, #fffde7);
+        }
+
+        .pred-btn {
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1.5px solid #2e7d32;
+            background: #fff;
+            color: #2e7d32;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .pred-btn:hover {
+            background: #2e7d32;
+            color: #fff;
+        }
+
+        .micro-box {
+            background: linear-gradient(135deg, #f1f8f4, #fffde7);
+            border: 1px solid #d7eadd;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-top: 12px;
+            font-size: 13.5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <strong>Analyzing your food image with AI...</strong>
+    <p class="muted">Identifying Indian &amp; common foods and estimating nutrition.</p>
+</div>
+
+<nav class="navbar">
+    <a href="/dashboard" class="brand">
+        <span class="brand-badge">🥗</span>
+        <span>FoodLens AI</span>
+    </a>
+    <div class="nav-links">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/scan" class="active">Scan Food</a>
+        <a href="/compare">Compare Foods</a>
+        {% if is_logged_in %}
+            <a href="/history">History &amp; Reports</a>
+            <a href="/goals">Goals</a>
+            <a href="/logout" class="nav-logout">Logout</a>
+        {% else %}
+            <a href="/">Login</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="page-wrap">
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <div class="grid-2">
+        <!-- Upload Image Card -->
+        <div class="card">
+            <h3>📷 Scan Food or Fruit Image</h3>
+            <p class="muted">Upload a photo of Indian foods (Dosa, Idli, Rice, Chapati, Poori, Paratha, Biryani, Pulao, Sambar, Rasam, Upma, Pongal, Vada, Curries), Fruits (Apple, Banana, Orange, Mango, Grapes, Watermelon, Papaya, Pineapple, Guava, Pomegranate, Strawberry), Snacks, Desserts, or International dishes.</p>
+
+            <form method="POST" action="/scan" enctype="multipart/form-data" id="uploadForm">
+                <label for="food_image">Choose Food Photo</label>
+                <input type="file" id="food_image" name="food_image" accept="image/*" required>
+
+                <label for="upload_portion">Default Portion Size</label>
+                <select id="upload_portion" name="portion">
+                    {% for p_key, p_info in portions.items() %}
+                        <option value="{{ p_key }}" {% if p_key == selected_portion %}selected{% endif %}>
+                            {{ p_info.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <label for="upload_custom_grams">Or Custom Weight (grams, optional)</label>
+                <input type="number" id="upload_custom_grams" name="custom_grams" min="1" max="5000" step="1" placeholder="e.g. 150">
+
+                <label style="display:flex; align-items:center; gap:8px; margin-top:12px; cursor:pointer;">
+                    <input type="checkbox" name="multi_mode" value="on" {% if multi_mode %}checked{% endif %} style="width:auto;">
+                    <span>Enable Multi-Food Plate Scan (for thali / multi-item plates)</span>
+                </label>
+
+                <button type="submit" class="btn btn-full">Upload &amp; Predict Food</button>
+            </form>
+        </div>
+
+        <!-- Quick Manual Lookup Card -->
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #fffde7 100%);">
+            <h3>🔍 Search &amp; Estimate Manually</h3>
+            <p class="muted">Search all {{ foods | length }} Indian and common foods directly without uploading an image.</p>
+
+            <form method="POST" action="/scan">
+                <label for="quickSearch">Search Food Name</label>
+                <input type="text" id="quickSearch" placeholder="Type to filter (e.g. dosa, poori, pongal, ragi)..." onkeyup="filterFoodSelect('quickSearch', 'quickSelect')">
+
+                <label for="quickSelect">Select Food</label>
+                <select name="selected_food" id="quickSelect" required>
+                    <option value="">-- Choose a food --</option>
+                    {% for food in foods %}
+                        <option value="{{ food.key }}">{{ food.name }} ({{ food.category }})</option>
+                    {% endfor %}
+                </select>
+
+                <label for="quick_portion">Portion Size</label>
+                <select id="quick_portion" name="portion">
+                    {% for p_key, p_info in portions.items() %}
+                        <option value="{{ p_key }}" {% if p_key == 'medium' %}selected{% endif %}>
+                            {{ p_info.label }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <button type="submit" class="btn btn-orange btn-full">Check Nutrition Details</button>
+            </form>
+        </div>
+    </div>
+
+    {% if result_ready %}
+
+        {% if multi_nutrition %}
+        <div class="card" style="background: linear-gradient(135deg, #ffffff 0%, #fff8e1 100%);">
+            <h3>🍽️ Multi-Food Plate Scan Suggestions</h3>
+            <p class="muted">Distinct food candidates detected across plate regions (approximate estimates—verify and save individual items below):</p>
+            <table class="table-clean">
+                <thead>
+                    <tr>
+                        <th>Detected Food</th>
+                        <th>Confidence</th>
+                        <th>Est. Serving</th>
+                        <th>Calories</th>
+                        <th>Protein / Carbs / Fat</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in multi_nutrition %}
+                    <tr>
+                        <td><strong>{{ item.food_name }}</strong></td>
+                        <td><span class="badge badge-green">{{ item.confidence }}%</span></td>
+                        <td>{{ item.serving_grams }} g</td>
+                        <td><strong>{{ item.calories }} kcal</strong></td>
+                        <td>{{ item.protein }}g / {{ item.carbs }}g / {{ item.fat }}g</td>
+                        <td>
+                            {% if is_logged_in %}
+                            <form method="POST" action="/save_meal" style="margin:0; display:flex; gap:6px; align-items:center;">
+                                <input type="hidden" name="food_key" value="{{ item.food_key }}">
+                                <input type="hidden" name="portion" value="{{ selected_portion }}">
+                                <input type="hidden" name="image_filename" value="{{ image_filename }}">
+                                <input type="hidden" name="ai_confidence" value="{{ item.confidence }}">
+                                <select name="meal_type" style="padding:4px 6px; width:auto; font-size:12px;">
+                                    {% for mt in meal_types %}
+                                        <option value="{{ mt }}">{{ mt }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="pred-btn">Save</button>
+                            </form>
+                            {% else %}
+                                <a href="/" style="font-size:12px; color:#2e7d32;">Login to save</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <div class="grid-2">
+            <!-- Left: Image + Top 3 Predictions + Manual Correction -->
+            <div class="card">
+                <h3>🤖 AI Recognition Results</h3>
+
+                {% if image_uploaded %}
+                    <img class="preview-img" src="{{ url_for('static', filename='uploads/' + image_filename) }}" alt="Uploaded food">
+                {% endif %}
+
+                {% if ai_food_name %}
+                    <div style="margin-top: 12px;">
+                        <strong>Top AI Prediction:</strong> {{ ai_food_name }}
+                        {% if ai_confidence != "" %}
+                            <span class="badge badge-orange">{{ ai_confidence }}% confidence</span>
+                        {% endif %}
+                        {% if model_used %}
+                            <div class="muted" style="margin-top: 4px;">Model: {{ model_used }}</div>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if is_uncertain %}
+                    <div class="alert alert-warning" style="margin-top: 12px;">
+                        <strong>Food not confidently recognized:</strong> AI confidence is low or this photo is outside the model's confident range. No nutrition values are guessed—please select the correct food manually below or pick from the Top 3 suggestions.
+                    </div>
+                {% endif %}
+
+                {% if top_predictions %}
+                    <h4 style="margin-top: 16px; margin-bottom: 6px;">Top 3 Predictions</h4>
+                    <div class="pred-list">
+                        {% for pred in top_predictions %}
+                            <div class="pred-item {% if pred.food_key and pred.food_key == selected_food_key %}active{% endif %}">
+                                <div>
+                                    <div style="font-weight:700; font-size:14px;">#{{ loop.index }} {{ pred.name }}</div>
+                                    <div class="muted" style="font-size:12px;">Confidence: {{ pred.confidence }}%</div>
+                                </div>
+                                {% if pred.food_key %}
+                                    <form method="POST" action="/scan" style="margin:0;">
+                                        <input type="hidden" name="image_filename" value="{{ image_filename }}">
+                                        <input type="hidden" name="selected_food" value="{{ pred.food_key }}">
+                                        <input type="hidden" name="portion" value="{{ selected_portion }}">
+                                        <input type="hidden" name="custom_grams" value="{{ custom_grams }}">
+                                        <input type="hidden" name="top_predictions_json" value="{{ top_predictions_json }}">
+                                        <input type="hidden" name="ai_food_name" value="{{ ai_food_name }}">
+                                        <input type="hidden" name="ai_confidence" value="{{ ai_confidence }}">
+                                        <input type="hidden" name="model_used" value="{{ model_used }}">
+                                        <input type="hidden" name="is_uncertain" value="{{ 'true' if is_uncertain else 'false' }}">
+                                        <button type="submit" class="pred-btn">Select</button>
+                                    </form>
+                                {% else %}
+                                    <span class="muted" style="font-size:12px;">Pick manually</span>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <hr style="margin: 18px 0; border: 0; border-top: 1px solid #e0ece3;">
+
+                <form method="POST" action="/scan">
+                    <input type="hidden" name="image_filename" value="{{ image_filename }}">
+                    <input type="hidden" name="top_predictions_json" value="{{ top_predictions_json }}">
+                    <input type="hidden" name="ai_food_name" value="{{ ai_food_name }}">
+                    <input type="hidden" name="ai_confidence" value="{{ ai_confidence }}">
+                    <input type="hidden" name="model_used" value="{{ model_used }}">
+                    <input type="hidden" name="is_uncertain" value="{{ 'true' if is_uncertain else 'false' }}">
+
+                    <h4>Correct Food &amp; Portion Size</h4>
+
+                    <label for="resultFoodSearch">Search Food</label>
+                    <input type="text" id="resultFoodSearch" placeholder="Search Indian or common food..." onkeyup="filterFoodSelect('resultFoodSearch', 'resultFoodSelect')">
+
+                    <label for="resultFoodSelect">Select Food</label>
+                    <select name="selected_food" id="resultFoodSelect" required>
+                        <option value="">-- Select Correct Food --</option>
+                        {% for food in foods %}
+                            <option value="{{ food.key }}" {% if food.key == selected_food_key %}selected{% endif %}>
+                                {{ food.name }} ({{ food.category }})
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="resultPortion">Portion Size</label>
+                    <select name="portion" id="resultPortion">
+                        {% for p_key, p_info in portions.items() %}
+                            <option value="{{ p_key }}" {% if p_key == selected_portion %}selected{% endif %}>
+                                {{ p_info.label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="resultCustomGrams">Or Custom Weight (grams, overrides portion)</label>
+                    <input type="number" id="resultCustomGrams" name="custom_grams" min="1" max="5000" step="1" value="{{ custom_grams }}" placeholder="Leave blank to use portion size">
+
+                    <button type="submit" class="btn btn-full">Update Food &amp; Recalculate</button>
+                </form>
+            </div>
+
+            <!-- Right: Colorful 6-Card Nutrition Breakdown & Enhanced Food Benefits -->
+            <div class="card">
+                {% if not nutrition_available %}
+                    <h3>Food Not Confidently Recognized</h3>
+                    <div class="alert alert-warning">
+                        Nutrition details are hidden because the food could not be identified with sufficient confidence. Please choose the correct food from the <strong>Top 3 Predictions</strong> or the <strong>Select Food</strong> dropdown on the left to view accurate nutrition and food benefits.
+                    </div>
+                {% else %}
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <h3 style="margin-bottom:0;">{{ nutrition.food_name }}</h3>
+                    <div>
+                        <span class="badge badge-yellow">{{ nutrition.cuisine }}</span>
+                        <span class="badge badge-green">{{ nutrition.category }}</span>
+                    </div>
+                </div>
+
+                <p class="muted" style="margin-top:6px;">
+                    Estimated Serving Size: <strong>{{ nutrition.serving_grams }} g</strong>
+                    {% if nutrition.portion == 'custom' %}
+                        (Custom weight)
+                    {% elif nutrition.default_grams %}
+                        ({{ nutrition.portion | title }} portion; default is {{ nutrition.default_grams }} g)
+                    {% endif %}
+                </p>
+
+                <!-- Colorful 6 Nutrition Cards -->
+                <div class="nutrition-grid-6">
+                    <div class="nutri-card nutri-cal">
+                        <span class="nutri-icon">🔥</span>
+                        <div class="nutri-val">{{ nutrition.calories }}</div>
+                        <div class="nutri-lbl">Calories (kcal)</div>
+                    </div>
+                    <div class="nutri-card nutri-pro">
+                        <span class="nutri-icon">💪</span>
+                        <div class="nutri-val">{{ nutrition.protein }} g</div>
+                        <div class="nutri-lbl">Protein</div>
+                    </div>
+                    <div class="nutri-card nutri-carb">
+                        <span class="nutri-icon">🌾</span>
+                        <div class="nutri-val">{{ nutrition.carbs }} g</div>
+                        <div class="nutri-lbl">Carbs</div>
+                    </div>
+                    <div class="nutri-card nutri-fat">
+                        <span class="nutri-icon">🥑</span>
+                        <div class="nutri-val">{{ nutrition.fat }} g</div>
+                        <div class="nutri-lbl">Fat</div>
+                    </div>
+                    <div class="nutri-card nutri-fib">
+                        <span class="nutri-icon">🥦</span>
+                        <div class="nutri-val">{{ nutrition.fiber }} g</div>
+                        <div class="nutri-lbl">Fiber</div>
+                    </div>
+                    <div class="nutri-card nutri-sug">
+                        <span class="nutri-icon">🍯</span>
+                        <div class="nutri-val">{{ nutrition.sugar }} g</div>
+                        <div class="nutri-lbl">Sugar</div>
+                    </div>
+                </div>
+
+                {% if nutrition.per_100g %}
+                <div class="micro-box" style="background: linear-gradient(135deg, #fffde7, #fff3e0); border-color: #ffe0b2;">
+                    <strong>Nutrition per 100g (Approximate):</strong>
+                    {{ nutrition.per_100g.calories }} kcal &bull;
+                    Protein {{ nutrition.per_100g.protein }}g &bull;
+                    Carbs {{ nutrition.per_100g.carbs }}g &bull;
+                    Fat {{ nutrition.per_100g.fat }}g &bull;
+                    Fiber {{ nutrition.per_100g.fiber }}g &bull;
+                    Sugar {{ nutrition.per_100g.sugar }}g
+                </div>
+                {% endif %}
+
+                <div class="grid-2" style="gap: 10px; margin-top: 12px;">
+                    <div class="micro-box" style="margin-top:0;">
+                        <strong>💊 Vitamins</strong><br>
+                        <span class="muted">{{ nutrition.vitamins }}</span>
+                    </div>
+                    <div class="micro-box" style="margin-top:0; background: linear-gradient(135deg, #e0f2f1, #e8f5e9);">
+                        <strong>⚡ Minerals</strong><br>
+                        <span class="muted">{{ nutrition.minerals }}</span>
+                    </div>
+                </div>
+
+                <div class="disclaimer">
+                    <strong>Approximate Estimate:</strong> Calories, macros, fiber, sugar, and serving weights are approximate values based on standard nutrition references. Single-image uploads do not measure exact weight.
+                </div>
+
+                <hr style="margin: 18px 0; border: 0; border-top: 1px solid #e0ece3;">
+                {% if is_logged_in %}
+                    <form method="POST" action="/save_meal">
+                        <input type="hidden" name="food_key" value="{{ nutrition.food_key }}">
+                        <input type="hidden" name="portion" value="{{ selected_portion }}">
+                        <input type="hidden" name="custom_grams" value="{{ custom_grams }}">
+                        <input type="hidden" name="image_filename" value="{{ image_filename }}">
+                        <input type="hidden" name="ai_confidence" value="{{ ai_confidence }}">
+
+                        <label for="meal_type">Save to Daily Calorie Tracker</label>
+                        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                            <select name="meal_type" id="meal_type" style="flex:1; min-width:140px;">
+                                {% for mt in meal_types %}
+                                    <option value="{{ mt }}">{{ mt }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-orange" style="flex:1; min-width:170px;">+ Save to Meal History</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <p class="muted" style="margin-top:10px;">
+                        <a href="/" style="color:#2e7d32;font-weight:700;">Login</a> to save this meal to your daily calorie tracker.
+                    </p>
+                {% endif %}
+
+                <!-- Enhanced Food Benefits Section (In-Place) -->
+                <div class="micro-box" style="margin-top:16px; background:#f8fcf9;">
+                    <h4 style="margin-bottom:6px;">🌿 Food Benefits</h4>
+                    <ul style="padding-left:18px; margin:0; font-size:13.5px; line-height:1.6;">
+                        {% for benefit in nutrition.benefits %}
+                            <li>{{ benefit }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                {% if nutrition.health_advantages %}
+                <div class="micro-box" style="background: linear-gradient(135deg, #e8f5e9, #f1f8e9);">
+                    <h4 style="margin-bottom:6px;">💚 Health Advantages</h4>
+                    <ul style="padding-left:18px; margin:0; font-size:13.5px; line-height:1.6;">
+                        {% for adv in nutrition.health_advantages %}
+                            <li>{{ adv }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                {% if nutrition.healthy_alternatives %}
+                <div class="micro-box" style="background: linear-gradient(135deg, #fffde7, #fff3e0); border-color:#ffe082;">
+                    <h4 style="margin-bottom:6px;">🥗 Healthy Alternatives</h4>
+                    <ul style="padding-left:18px; margin:0; font-size:13.5px; line-height:1.6;">
+                        {% for alt in nutrition.healthy_alternatives %}
+                            <li>{{ alt }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+</div>
+
+<script>
+    function filterFoodSelect(inputId, selectId) {
+        const query = document.getElementById(inputId).value.toLowerCase().trim();
+        const select = document.getElementById(selectId);
+        const options = select.options;
+
+        for (let i = 0; i < options.length; i++) {
+            const opt = options[i];
+            if (opt.value === "") {
+                opt.hidden = false;
+                continue;
+            }
+            const text = opt.text.toLowerCase();
+            opt.hidden = query !== "" && !text.includes(query);
+        }
+    }
+
+    const uploadForm = document.getElementById("uploadForm");
+    if (uploadForm) {
+        uploadForm.addEventListener("submit", function () {
+            document.getElementById("loadingOverlay").style.display = "flex";
+        });
+    }
+</script>
+
+</body>
+</html>
